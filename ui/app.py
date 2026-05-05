@@ -4,7 +4,7 @@
 import customtkinter as ctk
 
 from ui.grid_canvas import GridCanvas
-from ui.toolbar import Toolbar
+from ui.toolbar import DimPanel, DrawPanel
 from ui.file_panel import FilePanel
 from ui.send_panel import SendPanel
 from ui.sim_panel import SimPanel
@@ -33,39 +33,44 @@ class App(ctk.CTk):
         self._construire_layout()
 
     def _construire_layout(self):
-        # Zone principale : canvas à gauche, panneau droit à droite
+        # Panneau de simulation — toute la largeur en bas
+        self.sim_panel = SimPanel(
+            self, self.grille,
+            canvas=None,  # assigné après création du canvas
+            on_verrouiller=self._verrouiller,
+        )
+        self.sim_panel.pack(side="bottom", fill="x", padx=10, pady=10)
+
+        # Zone à trois colonnes
         self.frame_principal = ctk.CTkFrame(self, fg_color="transparent")
         self.frame_principal.pack(fill="both", expand=True, padx=10, pady=(10, 0))
 
-        # Canvas — zone de dessin (occupe toute la hauteur à gauche)
-        self.canvas = GridCanvas(self.frame_principal, self.grille)
-        self.canvas.pack(side="left", fill="both", expand=True, padx=(0, 10))
+        # Colonne gauche : fichier + arduino
+        self.frame_gauche = ctk.CTkFrame(self.frame_principal, fg_color="transparent")
+        self.frame_gauche.pack(side="left", fill="y", padx=(0, 10))
 
-        # Panneau droit : file_panel en haut, toolbar en bas
-        self.frame_droit = ctk.CTkFrame(self.frame_principal, fg_color="transparent")
-        self.frame_droit.pack(side="left", fill="y")
-
-        self.file_panel = FilePanel(self.frame_droit, self.grille, on_grille_change=self._on_resize)
+        self.file_panel = FilePanel(self.frame_gauche, self.grille, on_grille_change=self._on_resize)
         self.file_panel.pack(fill="x", pady=(0, 10))
 
-        self.toolbar = Toolbar(
-            self.frame_droit, self.grille,
-            on_resize=self._on_resize,
-            on_grille_change=self._on_grille_change,
-        )
-        self.toolbar.pack(fill="x")
+        self.send_panel = SendPanel(self.frame_gauche, self.grille)
+        self.send_panel.pack(fill="x")
 
-        # Panneau de simulation
-        self.sim_panel = SimPanel(
-            self, self.grille,
-            canvas=self.canvas,
-            on_verrouiller=self._verrouiller,
-        )
-        self.sim_panel.pack(fill="x", padx=10, pady=(0, 0))
+        # Colonne centrale : canvas
+        self.canvas = GridCanvas(self.frame_principal, self.grille)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.sim_panel.canvas = self.canvas
 
-        # Panneau d'envoi — toute la largeur en bas
-        self.send_panel = SendPanel(self, self.grille)
-        self.send_panel.pack(fill="x", padx=10, pady=(0, 10))
+        # Colonne droite : dimensions + dessin
+        self.frame_droite = ctk.CTkFrame(self.frame_principal, fg_color="transparent")
+        self.frame_droite.pack(side="left", fill="y", padx=(10, 0))
+
+        self.dim_panel = DimPanel(self.frame_droite, self.grille, on_resize=self._on_resize)
+        self.dim_panel.pack(fill="x", pady=(0, 10))
+
+        self.draw_panel = DrawPanel(
+            self.frame_droite, self.grille, on_grille_change=self._on_grille_change
+        )
+        self.draw_panel.pack(fill="x")
 
     def _on_grille_change(self):
         """Redessine le canvas et réinitialise l'historique de simulation."""
@@ -75,7 +80,8 @@ class App(ctk.CTk):
     def _verrouiller(self, actif: bool):
         """Active ou désactive toutes les zones d'interaction hors simulation."""
         self.canvas.verrouiller(actif)
-        self.toolbar.verrouiller(actif)
+        self.dim_panel.verrouiller(actif)
+        self.draw_panel.verrouiller(actif)
         self.file_panel.verrouiller(actif)
         self.send_panel.verrouiller(actif)
 

@@ -18,32 +18,18 @@ class SendPanel(ctk.CTkFrame):
         self.rafraichir_ports()
 
     def _construire(self):
-        # Bouton d'envoi à droite
-        self.btn_envoyer = ctk.CTkButton(
-            self,
-            text="Envoyer à l'Arduino",
-            width=200,
-            command=self.envoyer,
+        ctk.CTkLabel(self, text="Arduino", font=ctk.CTkFont(size=14, weight="bold")).pack(
+            pady=(10, 6), padx=12
         )
-        self.btn_envoyer.pack(side="right", padx=12, pady=8)
 
-        # Label de statut centré
-        self.label_statut = ctk.CTkLabel(
-            self, text="", font=ctk.CTkFont(size=11), text_color="gray"
-        )
-        self.label_statut.pack(side="right", padx=(0, 16))
+        # Sélecteur de port
+        ctk.CTkLabel(self, text="Port série", font=ctk.CTkFont(size=12)).pack(anchor="w", padx=12)
 
-        # Sélecteur de port à gauche
-        frame_port = ctk.CTkFrame(self, fg_color="transparent")
-        frame_port.pack(side="left", padx=(12, 0), pady=8)
+        frame_combo = ctk.CTkFrame(self, fg_color="transparent")
+        frame_combo.pack(fill="x", padx=12, pady=(2, 6))
 
-        ctk.CTkLabel(frame_port, text="Port série", font=ctk.CTkFont(size=12)).pack(anchor="w")
-
-        frame_combo = ctk.CTkFrame(frame_port, fg_color="transparent")
-        frame_combo.pack(anchor="w")
-
-        self.combo_port = ctk.CTkComboBox(frame_combo, width=220, values=["—"], state="readonly")
-        self.combo_port.pack(side="left")
+        self.combo_port = ctk.CTkComboBox(frame_combo, values=["—"], state="readonly")
+        self.combo_port.pack(side="left", fill="x", expand=True)
 
         self.btn_rafraichir = ctk.CTkButton(
             frame_combo, text="↻", width=32, command=self.rafraichir_ports
@@ -52,11 +38,27 @@ class SendPanel(ctk.CTkFrame):
 
         # Dimensions
         self.label_dimensions = ctk.CTkLabel(
-            frame_port,
+            self,
             text=f"Grille : {self.grille.largeur} × {self.grille.hauteur}",
             font=ctk.CTkFont(size=12),
         )
-        self.label_dimensions.pack(anchor="w", pady=(2, 0))
+        self.label_dimensions.pack(anchor="w", padx=12, pady=(0, 6))
+
+        # Statut
+        self.label_statut = ctk.CTkLabel(
+            self, text="", font=ctk.CTkFont(size=11), text_color="gray"
+        )
+        self.label_statut.pack(padx=12)
+
+        # Bouton d'envoi en bas
+        self.btn_envoyer = ctk.CTkButton(
+            self,
+            text="Envoyer à l'Arduino  →",
+            height=40,
+            font=ctk.CTkFont(size=13),
+            command=self.envoyer,
+        )
+        self.btn_envoyer.pack(fill="x", padx=12, pady=(6, 10))
 
     def rafraichir_ports(self):
         """Liste les ports disponibles et pré-sélectionne un Arduino si trouvé."""

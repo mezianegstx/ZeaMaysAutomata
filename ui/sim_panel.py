@@ -96,7 +96,8 @@ class SimPanel(ctk.CTkFrame):
             self._job = None
         self._en_lecture = False
         self.btn_play.configure(text="▶  Play")
-        self.slider_gen.configure(state="normal")
+        if len(self._historique) > 1:
+            self.slider_gen.configure(state="normal")
         self.on_verrouiller(False)
 
     def _tick(self):
