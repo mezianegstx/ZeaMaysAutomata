@@ -139,6 +139,5 @@ class SimPanel(ctk.CTkFrame):
         self._historique = []
         self._idx = 0
         self.slider_gen.configure(to=0, number_of_steps=1, state="disabled")
-        self.slider_gen.set(0)
         self.label_gen.configure(text="Génération : 0")
         self.label_hist.configure(text="0 / 0")
