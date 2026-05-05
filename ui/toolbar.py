@@ -52,20 +52,18 @@ class Toolbar(ctk.CTkFrame):
         self._construire_slider("Largeur", self.grille.largeur, "_slider_l", "_label_l")
         self._construire_slider("Hauteur", self.grille.hauteur, "_slider_h", "_label_h")
 
-        ctk.CTkButton(self, text="Appliquer", command=self._appliquer_dimensions).pack(
-            fill="x", padx=12, pady=(4, 8)
-        )
+        self.btn_appliquer = ctk.CTkButton(self, text="Appliquer", command=self._appliquer_dimensions)
+        self.btn_appliquer.pack(fill="x", padx=12, pady=(4, 8))
 
         # Séparateur
         ctk.CTkFrame(self, height=1, fg_color="#444444").pack(fill="x", padx=12, pady=4)
 
         # Boutons d'action sur la grille
-        ctk.CTkButton(self, text="Effacer", command=self._effacer).pack(
-            fill="x", padx=12, pady=(4, 4)
-        )
-        ctk.CTkButton(self, text="Aléatoire", command=self._aleatoire).pack(
-            fill="x", padx=12, pady=(0, 10)
-        )
+        self.btn_effacer = ctk.CTkButton(self, text="Effacer", command=self._effacer)
+        self.btn_effacer.pack(fill="x", padx=12, pady=(4, 4))
+
+        self.btn_aleatoire = ctk.CTkButton(self, text="Aléatoire", command=self._aleatoire)
+        self.btn_aleatoire.pack(fill="x", padx=12, pady=(0, 10))
 
     def _construire_slider(self, label: str, valeur_init: int, attr_slider: str, attr_label: str):
         """Crée une ligne slider + valeur pour une dimension."""
@@ -107,6 +105,16 @@ class Toolbar(ctk.CTkFrame):
 
         if self.on_resize:
             self.on_resize()
+
+    def verrouiller(self, actif: bool):
+        state = "disabled" if actif else "normal"
+        for btn in self.boutons_pattern:
+            btn.configure(state=state)
+        self._slider_l.configure(state=state)
+        self._slider_h.configure(state=state)
+        self.btn_appliquer.configure(state=state)
+        self.btn_effacer.configure(state=state)
+        self.btn_aleatoire.configure(state=state)
 
     def _selectionner_pattern(self, nom: str):
         """Active le mode stamp pour le pattern choisi."""

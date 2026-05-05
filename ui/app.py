@@ -7,6 +7,7 @@ from ui.grid_canvas import GridCanvas
 from ui.toolbar import Toolbar
 from ui.file_panel import FilePanel
 from ui.send_panel import SendPanel
+from ui.sim_panel import SimPanel
 
 
 class GrilleState:
@@ -50,18 +51,39 @@ class App(ctk.CTk):
         self.toolbar = Toolbar(
             self.frame_droit, self.grille,
             on_resize=self._on_resize,
-            on_grille_change=self.canvas.redessiner,
+            on_grille_change=self._on_grille_change,
         )
         self.toolbar.pack(fill="x")
 
+        # Panneau de simulation
+        self.sim_panel = SimPanel(
+            self, self.grille,
+            canvas=self.canvas,
+            on_verrouiller=self._verrouiller,
+        )
+        self.sim_panel.pack(fill="x", padx=10, pady=(0, 0))
+
         # Panneau d'envoi — toute la largeur en bas
         self.send_panel = SendPanel(self, self.grille)
-        self.send_panel.pack(fill="x", padx=10, pady=10)
+        self.send_panel.pack(fill="x", padx=10, pady=(0, 10))
+
+    def _on_grille_change(self):
+        """Redessine le canvas et réinitialise l'historique de simulation."""
+        self.canvas.redessiner()
+        self.sim_panel.reinitialiser()
+
+    def _verrouiller(self, actif: bool):
+        """Active ou désactive toutes les zones d'interaction hors simulation."""
+        self.canvas.verrouiller(actif)
+        self.toolbar.verrouiller(actif)
+        self.file_panel.verrouiller(actif)
+        self.send_panel.verrouiller(actif)
 
     def _on_resize(self):
         """Redimensionne le canvas après changement des dimensions de la grille."""
         self.canvas.redimensionner(self.grille.largeur, self.grille.hauteur)
         self.canvas.redessiner()
+        self.sim_panel.reinitialiser()
         self.send_panel.label_dimensions.configure(
             text=f"Grille : {self.grille.largeur} × {self.grille.hauteur}"
         )

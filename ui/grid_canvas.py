@@ -33,6 +33,7 @@ class GridCanvas(ctk.CTkFrame):
         )
         self.canvas.pack(padx=8, pady=8)
 
+        self._verrouillee = False
         self.redessiner()
 
         # Liaison des événements souris
@@ -43,8 +44,13 @@ class GridCanvas(ctk.CTkFrame):
 
     # ------------------------------------------------------------------
 
+    def verrouiller(self, actif: bool):
+        self._verrouillee = actif
+
     def on_click(self, event):
         """Bascule la cellule cliquée ou place le pattern sélectionné."""
+        if self._verrouillee:
+            return
         pos = self._pixel_vers_cellule(event.x, event.y)
         if pos is None:
             return
@@ -61,6 +67,8 @@ class GridCanvas(ctk.CTkFrame):
 
     def on_drag(self, event):
         """Active les cellules survolées lors d'un cliquer-glisser."""
+        if self._verrouillee:
+            return
         pos = self._pixel_vers_cellule(event.x, event.y)
         if pos is None:
             return

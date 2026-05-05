@@ -84,6 +84,12 @@ class SendPanel(ctk.CTkFrame):
         valeur = self.combo_port.get()
         return None if valeur == "—" else valeur
 
+    def verrouiller(self, actif: bool):
+        state = "disabled" if actif else "normal"
+        self.btn_envoyer.configure(state=state)
+        self.btn_rafraichir.configure(state=state)
+        self.combo_port.configure(state="disabled" if actif else "readonly")
+
     def envoyer(self):
         """Envoie le paquet série à l'Arduino et attend l'ACK."""
         pass

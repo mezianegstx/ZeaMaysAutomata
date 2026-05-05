@@ -21,18 +21,22 @@ class FilePanel(ctk.CTkFrame):
             pady=(10, 6), padx=12
         )
 
-        ctk.CTkButton(self, text="Importer", command=self.importer).pack(
-            fill="x", padx=12, pady=(0, 6)
-        )
-        ctk.CTkButton(self, text="Exporter", command=self.exporter).pack(
-            fill="x", padx=12, pady=(0, 10)
-        )
+        self.btn_importer = ctk.CTkButton(self, text="Importer", command=self.importer)
+        self.btn_importer.pack(fill="x", padx=12, pady=(0, 6))
+
+        self.btn_exporter = ctk.CTkButton(self, text="Exporter", command=self.exporter)
+        self.btn_exporter.pack(fill="x", padx=12, pady=(0, 10))
 
         # Label de statut (chemin du dernier fichier utilisé)
         self.label_statut = ctk.CTkLabel(
             self, text="", font=ctk.CTkFont(size=11), text_color="gray"
         )
         self.label_statut.pack(pady=(0, 8), padx=12)
+
+    def verrouiller(self, actif: bool):
+        state = "disabled" if actif else "normal"
+        self.btn_importer.configure(state=state)
+        self.btn_exporter.configure(state=state)
 
     def importer(self):
         """Charge une grille depuis un fichier CSV."""
