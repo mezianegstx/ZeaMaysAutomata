@@ -11,11 +11,11 @@ DIM_MAX = 32
 class Toolbar(ctk.CTkFrame):
     """Zone Créer — sélection de patterns, dimensions et actions sur la grille."""
 
-    def __init__(self, parent, grille_state, on_resize=None):
+    def __init__(self, parent, grille_state, on_resize=None, on_grille_change=None):
         super().__init__(parent)
         self.grille = grille_state
-        # Callback appelé après application des nouvelles dimensions
         self.on_resize = on_resize
+        self.on_grille_change = on_grille_change
 
         self._construire()
 
@@ -97,6 +97,9 @@ class Toolbar(ctk.CTkFrame):
         nouvelle_largeur = int(self._slider_l.get())
         nouvelle_hauteur = int(self._slider_h.get())
 
+        if nouvelle_largeur == self.grille.largeur and nouvelle_hauteur == self.grille.hauteur:
+            return
+
         self.grille.largeur = nouvelle_largeur
         self.grille.hauteur = nouvelle_hauteur
         self.grille.cellules = [0] * (nouvelle_largeur * nouvelle_hauteur)
@@ -113,6 +116,8 @@ class Toolbar(ctk.CTkFrame):
         """Remet toutes les cellules à 0."""
         self.grille.cellules = [0] * (self.grille.largeur * self.grille.hauteur)
         self.grille.pattern_selectionne = None
+        if self.on_grille_change:
+            self.on_grille_change()
 
     def _aleatoire(self):
         """Remplit la grille aléatoirement."""
@@ -121,3 +126,5 @@ class Toolbar(ctk.CTkFrame):
             random.randint(0, 1)
             for _ in range(self.grille.largeur * self.grille.hauteur)
         ]
+        if self.on_grille_change:
+            self.on_grille_change()

@@ -12,7 +12,7 @@ from ui.send_panel import SendPanel
 class GrilleState:
     """État partagé de la grille entre tous les composants."""
 
-    def __init__(self, largeur: int = 16, hauteur: int = 16):
+    def __init__(self, largeur: int = 20, hauteur: int = 20):
         self.largeur = largeur
         self.hauteur = hauteur
         self.cellules: list[int] = [0] * (largeur * hauteur)
@@ -24,7 +24,7 @@ class App(ctk.CTk):
 
     def __init__(self):
         super().__init__()
-        self.title("Éditeur Jeu de la Vie → Arduino")
+        self.title("Zéa Mays Automata")
         self.resizable(False, False)
 
         self.grille = GrilleState()
@@ -44,10 +44,14 @@ class App(ctk.CTk):
         self.frame_droit = ctk.CTkFrame(self.frame_principal, fg_color="transparent")
         self.frame_droit.pack(side="left", fill="y")
 
-        self.file_panel = FilePanel(self.frame_droit, self.grille)
+        self.file_panel = FilePanel(self.frame_droit, self.grille, on_grille_change=self._on_resize)
         self.file_panel.pack(fill="x", pady=(0, 10))
 
-        self.toolbar = Toolbar(self.frame_droit, self.grille, on_resize=self._on_resize)
+        self.toolbar = Toolbar(
+            self.frame_droit, self.grille,
+            on_resize=self._on_resize,
+            on_grille_change=self.canvas.redessiner,
+        )
         self.toolbar.pack(fill="x")
 
         # Panneau d'envoi — toute la largeur en bas
@@ -57,6 +61,7 @@ class App(ctk.CTk):
     def _on_resize(self):
         """Redimensionne le canvas après changement des dimensions de la grille."""
         self.canvas.redimensionner(self.grille.largeur, self.grille.hauteur)
+        self.canvas.redessiner()
         self.send_panel.label_dimensions.configure(
             text=f"Grille : {self.grille.largeur} × {self.grille.hauteur}"
         )

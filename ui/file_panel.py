@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+import csv
 import customtkinter as ctk
+from tkinter import filedialog
 
 
 class FilePanel(ctk.CTkFrame):
     """Zone Import/Export — chargement et sauvegarde de grilles JSON."""
 
-    def __init__(self, parent, grille_state):
+    def __init__(self, parent, grille_state, on_grille_change=None):
         super().__init__(parent)
         self.grille = grille_state
+        self.on_grille_change = on_grille_change
 
         self._construire()
 
@@ -32,9 +35,43 @@ class FilePanel(ctk.CTkFrame):
         self.label_statut.pack(pady=(0, 8), padx=12)
 
     def importer(self):
-        """Ouvre un fichier JSON et charge la grille."""
-        pass
+        """Charge une grille depuis un fichier CSV."""
+        chemin = filedialog.askopenfilename(filetypes=[("CSV", "*.csv")])
+        if not chemin:
+            return
+
+        with open(chemin, newline="") as f:
+            lignes = [row for row in csv.reader(f) if row]
+
+        if not lignes:
+            return
+
+        hauteur = len(lignes)
+        largeur = len(lignes[0])
+
+        self.grille.hauteur = hauteur
+        self.grille.largeur = largeur
+        self.grille.cellules = [int(v) for ligne in lignes for v in ligne]
+        self.grille.pattern_selectionne = None
+
+        if self.on_grille_change:
+            self.on_grille_change()
+
+        self.label_statut.configure(text=chemin.split("/")[-1])
 
     def exporter(self):
-        """Sauvegarde la grille actuelle dans un fichier JSON."""
-        pass
+        """Sauvegarde la grille actuelle dans un fichier CSV."""
+        chemin = filedialog.asksaveasfilename(
+            defaultextension=".csv",
+            filetypes=[("CSV", "*.csv")],
+        )
+        if not chemin:
+            return
+
+        with open(chemin, "w", newline="") as f:
+            writer = csv.writer(f)
+            for y in range(self.grille.hauteur):
+                debut = y * self.grille.largeur
+                writer.writerow(self.grille.cellules[debut : debut + self.grille.largeur])
+
+        self.label_statut.configure(text=chemin.split("/")[-1])
