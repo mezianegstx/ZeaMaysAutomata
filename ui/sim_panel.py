@@ -5,9 +5,8 @@ import customtkinter as ctk
 
 from engine.logic import next_generation
 
-HIST_MAX = 100
-VITESSE_MIN = 100   # ms entre deux ticks (le plus rapide)
-VITESSE_MAX = 1000  # ms entre deux ticks (le plus lent)
+HIST_MAX = 200
+DELAI_MS = 300
 
 
 class SimPanel(ctk.CTkFrame):
@@ -64,26 +63,6 @@ class SimPanel(ctk.CTkFrame):
         )
         self.label_hist.pack(anchor="e")
 
-        # --- Slider vitesse ---
-        frame_droite = ctk.CTkFrame(self, fg_color="transparent")
-        frame_droite.pack(side="right", padx=(0, 12), pady=8)
-
-        ctk.CTkLabel(frame_droite, text="Vitesse", font=ctk.CTkFont(size=11)).pack(anchor="w")
-
-        self.slider_vitesse = ctk.CTkSlider(
-            frame_droite,
-            from_=VITESSE_MIN,
-            to=VITESSE_MAX,
-            number_of_steps=18,
-            command=lambda v: None,
-        )
-        self.slider_vitesse.set(300)
-        self.slider_vitesse.pack()
-
-        frame_labels_v = ctk.CTkFrame(frame_droite, fg_color="transparent")
-        frame_labels_v.pack(fill="x")
-        ctk.CTkLabel(frame_labels_v, text="Rapide", font=ctk.CTkFont(size=10), text_color="gray").pack(side="left")
-        ctk.CTkLabel(frame_labels_v, text="Lent",   font=ctk.CTkFont(size=10), text_color="gray").pack(side="right")
 
     # ------------------------------------------------------------------
 
@@ -132,8 +111,7 @@ class SimPanel(ctk.CTkFrame):
         self._maj_slider()
         self.canvas.redessiner()
 
-        delai = int(self.slider_vitesse.get())
-        self._job = self.after(delai, self._tick)
+        self._job = self.after(DELAI_MS, self._tick)
 
     def _on_slider_gen(self, value):
         self._idx = int(value)
