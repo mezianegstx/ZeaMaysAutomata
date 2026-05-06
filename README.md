@@ -42,7 +42,17 @@ Les scripts créent le venv, l'activent et installent les dépendances automatiq
 
 ## Lancement
 
+**Linux / macOS**
+
 ```bash
+source .venv/bin/activate
+python main.py
+```
+
+**Windows**
+
+```bat
+.venv\Scripts\activate
 python main.py
 ```
 
