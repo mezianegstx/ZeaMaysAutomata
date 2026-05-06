@@ -106,7 +106,18 @@ class SimPanel(ctk.CTkFrame):
             self.label_gen.configure(text=f"Génération : {self._idx}  [limite]")
             return
 
+        avant = self.grille.cellules.copy()
         next_generation(self.grille)
+
+        if self.grille.cellules == avant:
+            self._historique.append(self.grille.cellules.copy())
+            self._idx = len(self._historique) - 1
+            self._maj_slider()
+            self.canvas.redessiner()
+            self._pause()
+            self.label_gen.configure(text=f"Génération : {self._idx}  [fixe]")
+            return
+
         self._historique.append(self.grille.cellules.copy())
         self._idx = len(self._historique) - 1
         self._maj_slider()

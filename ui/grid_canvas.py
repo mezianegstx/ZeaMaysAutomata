@@ -31,7 +31,11 @@ class GridCanvas(ctk.CTkFrame):
             bg=COULEUR_MORTE,
             highlightthickness=0,
         )
-        self.canvas.pack(padx=8, pady=8)
+
+        self.label_vivantes = ctk.CTkLabel(self, text="", font=ctk.CTkFont(size=11), text_color="gray")
+        self.label_vivantes.pack(side="bottom", pady=(0, 6))
+
+        self.canvas.pack(expand=True, padx=8, pady=8)
 
         self._verrouillee = False
         self.redessiner()
@@ -109,6 +113,8 @@ class GridCanvas(ctk.CTkFrame):
                 couleur = COULEUR_VIVANTE if self.grille.cellules[idx] else COULEUR_MORTE
                 x0, y0, x1, y1 = self._coords_cellule(cx, cy)
                 self.canvas.create_rectangle(x0, y0, x1, y1, fill=couleur, outline=COULEUR_GRILLE)
+        vivantes = sum(self.grille.cellules)
+        self.label_vivantes.configure(text=f"{vivantes} cellule{'s' if vivantes > 1 else ''} vivante{'s' if vivantes > 1 else ''}")
 
     def placer_pattern(self, x: int, y: int):
         """Stamp le pattern sélectionné avec son coin haut-gauche en (x, y)."""
