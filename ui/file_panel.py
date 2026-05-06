@@ -3,7 +3,7 @@
 
 import csv
 import customtkinter as ctk
-from tkinter import filedialog
+from tkinter import filedialog, messagebox
 
 
 class FilePanel(ctk.CTkFrame):
@@ -47,11 +47,39 @@ class FilePanel(ctk.CTkFrame):
         with open(chemin, newline="") as f:
             lignes = [row for row in csv.reader(f) if row]
 
+        # Vérification : fichier non vide
         if not lignes:
+            messagebox.showerror("Format invalide", "Le fichier est vide.")
             return
 
-        hauteur = len(lignes)
         largeur = len(lignes[0])
+
+        # Vérification : toutes les lignes ont la même longueur et ne contiennent que 0 ou 1
+        for i, ligne in enumerate(lignes):
+            if len(ligne) != largeur:
+                messagebox.showerror(
+                    "Format invalide",
+                    f"La ligne {i + 1} a {len(ligne)} colonne(s) au lieu de {largeur}.\n"
+                    "La grille doit être un rectangle."
+                )
+                return
+            if any(v not in ("0", "1") for v in ligne):
+                messagebox.showerror(
+                    "Format invalide",
+                    f"La ligne {i + 1} contient des valeurs autres que 0 et 1."
+                )
+                return
+
+        hauteur = len(lignes)
+
+        # Vérification : dimensions dans les limites
+        if largeur > 32 or hauteur > 32:
+            messagebox.showerror(
+                "Grille trop grande",
+                f"La grille fait {largeur} × {hauteur}.\n"
+                "La taille maximale autorisée est 32 × 32."
+            )
+            return
 
         self.grille.hauteur = hauteur
         self.grille.largeur = largeur
