@@ -8,6 +8,7 @@ from ui.toolbar import DimPanel, DrawPanel
 from ui.file_panel import FilePanel
 from ui.send_panel import SendPanel
 from ui.sim_panel import SimPanel
+from ui.bord_panel import BordPanel
 
 
 class GrilleState:
@@ -18,6 +19,7 @@ class GrilleState:
         self.hauteur = hauteur
         self.cellules: list[int] = [0] * (largeur * hauteur)
         self.pattern_selectionne: str | None = None
+        self.type_bord: str = "fixe"  # "fixe" | "torique" | "cylindrique"
 
 
 class App(ctk.CTk):
@@ -52,6 +54,9 @@ class App(ctk.CTk):
         self.file_panel = FilePanel(self.frame_gauche, self.grille, on_grille_change=self._on_resize)
         self.file_panel.pack(fill="x", pady=(0, 10))
 
+        self.dim_panel = DimPanel(self.frame_gauche, self.grille, on_resize=self._on_resize)
+        self.dim_panel.pack(fill="x", pady=(0, 10))
+
         self.send_panel = SendPanel(self.frame_gauche, self.grille)
         self.send_panel.pack(fill="x")
 
@@ -60,12 +65,12 @@ class App(ctk.CTk):
         self.canvas.pack(side="left", fill="both", expand=True)
         self.sim_panel.canvas = self.canvas
 
-        # Colonne droite : dimensions + dessin
+        # Colonne droite : bords + dessin
         self.frame_droite = ctk.CTkFrame(self.frame_principal, fg_color="transparent")
         self.frame_droite.pack(side="left", fill="y", padx=(10, 0))
 
-        self.dim_panel = DimPanel(self.frame_droite, self.grille, on_resize=self._on_resize)
-        self.dim_panel.pack(fill="x", pady=(0, 10))
+        self.bord_panel = BordPanel(self.frame_droite, self.grille)
+        self.bord_panel.pack(fill="x", pady=(0, 10))
 
         self.draw_panel = DrawPanel(
             self.frame_droite, self.grille, on_grille_change=self._on_grille_change
@@ -83,6 +88,7 @@ class App(ctk.CTk):
         self.dim_panel.verrouiller(actif)
         self.draw_panel.verrouiller(actif)
         self.file_panel.verrouiller(actif)
+        self.bord_panel.verrouiller(actif)
         self.send_panel.verrouiller(actif)
 
     def _on_resize(self):
