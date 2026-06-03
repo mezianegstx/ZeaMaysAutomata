@@ -14,7 +14,7 @@ from ui.bord_panel import BordPanel
 class GrilleState:
     """État partagé de la grille entre tous les composants."""
 
-    def __init__(self, largeur: int = 20, hauteur: int = 20):
+    def __init__(self, largeur: int = 14, hauteur: int = 14):
         self.largeur = largeur
         self.hauteur = hauteur
         self.cellules: list[int] = [0] * (largeur * hauteur)

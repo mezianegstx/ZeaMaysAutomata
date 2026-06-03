@@ -31,6 +31,7 @@ class BordPanel(ctk.CTkFrame):
                 variable=self._var,
                 value=valeur,
                 command=self._on_change,
+                state="disabled",
             ).pack(anchor="w", padx=16, pady=2)
 
         ctk.CTkFrame(self, height=1, fg_color="transparent").pack(pady=(4, 6))
@@ -39,7 +40,4 @@ class BordPanel(ctk.CTkFrame):
         self.grille.type_bord = self._var.get()
 
     def verrouiller(self, actif: bool):
-        state = "disabled" if actif else "normal"
-        for widget in self.winfo_children():
-            if isinstance(widget, ctk.CTkRadioButton):
-                widget.configure(state=state)
+        pass  # bords fixes — toujours désactivé

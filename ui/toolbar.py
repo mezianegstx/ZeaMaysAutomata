@@ -26,8 +26,12 @@ class DimPanel(ctk.CTkFrame):
         self._construire_slider("Largeur", self.grille.largeur, "_slider_l", "_label_l")
         self._construire_slider("Hauteur", self.grille.hauteur, "_slider_h", "_label_h")
 
-        self.btn_appliquer = ctk.CTkButton(self, text="Appliquer", command=self._appliquer)
+        self.btn_appliquer = ctk.CTkButton(self, text="Appliquer", command=self._appliquer,
+                                           state="disabled")
         self.btn_appliquer.pack(fill="x", padx=12, pady=(4, 10))
+
+        self._slider_l.configure(state="disabled")
+        self._slider_h.configure(state="disabled")
 
     def _construire_slider(self, label: str, valeur_init: int, attr_slider: str, attr_label: str):
         frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -67,10 +71,7 @@ class DimPanel(ctk.CTkFrame):
             self.on_resize()
 
     def verrouiller(self, actif: bool):
-        state = "disabled" if actif else "normal"
-        self._slider_l.configure(state=state)
-        self._slider_h.configure(state=state)
-        self.btn_appliquer.configure(state=state)
+        pass  # dimensions fixes — toujours désactivé
 
 
 class DrawPanel(ctk.CTkFrame):
