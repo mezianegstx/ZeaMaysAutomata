@@ -2,34 +2,37 @@
 # -*- coding: utf-8 -*-
 
 import serial
-import struct
 import time
 
 
-def envoyer_grille(grille_state, port, baudrate=9600):
-    """Envoie la grille à l'Arduino via port série et attend l'ACK (0x06).
+def _pack_cellules(cellules):
+    taille = len(cellules)
+    n_bytes = (taille + 7) // 8
+    packed = bytearray(n_bytes)
+    for i, bit in enumerate(cellules):
+        if bit:
+            packed[i // 8] |= (1 << (7 - (i % 8)))
+    return bytes(packed)
 
-    Format du paquet :
-        [ largeur : uint16 (2 bytes, little-endian)
-        | hauteur : uint16 (2 bytes, little-endian)
-        | cellules : N bytes (0 ou 1, ligne par ligne) ]
-    """
-    arduino = serial.Serial(port, baudrate)
+
+def envoyer_grille(grille_state, port, baudrate=115200):
+    paquet = _pack_cellules(grille_state.cellules)
+
+    arduino = serial.Serial(port, baudrate, timeout=5)
     time.sleep(2)
+    arduino.reset_input_buffer()
 
-    hauteur = grille_state.hauteur
-    largeur = grille_state.largeur
-    taille = hauteur * largeur
-    cellules_bytes = bytes(grille_state.cellules)
-
-    format_pack = f'<hh{taille}s'
-    paquet = struct.pack(format_pack, hauteur, largeur, cellules_bytes)
     arduino.write(paquet)
-    time.sleep(0.1)
 
-    while arduino.in_waiting > 0:
-        ligne = arduino.readline().decode('utf-8').strip()
-        if ligne:
-            print(f"Arduino dit : {ligne}")
+    ack = b''
+    deadline = time.time() + 5
+    while time.time() < deadline:
+        octet = arduino.read(1)
+        if octet == b'\x06':
+            ack = octet
+            break
 
     arduino.close()
+
+    if ack != b'\x06':
+        raise RuntimeError(f"ACK non reçu (dernier octet : {ack!r})")
