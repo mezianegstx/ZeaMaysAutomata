@@ -7,8 +7,9 @@ Application Python desktop pour dessiner une grille du **Jeu de la Vie** et l'en
 ## Fonctionnalités
 
 - Grille dessinable au clic et au cliquer-glisser, de taille variable (1×1 à 32×32)
-- Placement de patterns classiques : Glider, Block, Blinker, Pulsar
+- Placement de patterns classiques : Glider, Block, Blinker, Pulsar, et plus
 - Remplissage aléatoire de la grille
+- Choix du type de bords : fixe, torique ou cylindrique
 - Simulation locale (Play/Pause) avec historique des 200 dernières générations navigables via un slider
 - Import/export de grilles au format CSV
 - Envoi de la grille à un Arduino via port série USB (détection automatique du port)
@@ -18,11 +19,15 @@ Application Python desktop pour dessiner une grille du **Jeu de la Vie** et l'en
 ## Prérequis
 
 - Python 3.10+
-- Un environnement virtuel (recommandé)
+- `customtkinter` et `pyserial` (installés par les scripts ci-dessous)
 
 ---
 
 ## Installation
+
+Deux options : **avec venv** (isolé, recommandé) ou **sans venv** (plus simple, installe dans Python système).
+
+### Avec venv
 
 **Linux / macOS**
 
@@ -36,25 +41,49 @@ bash install.sh
 install.bat
 ```
 
-Les scripts créent le venv, l'activent et installent les dépendances automatiquement.
+### Sans venv
+
+**Linux / macOS**
+
+```bash
+bash install-system.sh
+```
+
+**Windows** — double-cliquez sur `install-system.bat`
+
+Le script Windows vérifie que Python est installé, installe les dépendances, et crée un fichier `lancer.bat` sur lequel vous pouvez double-cliquer pour démarrer l'application.
 
 ---
 
 ## Lancement
 
-**Linux / macOS**
+**Avec venv — Linux / macOS**
 
 ```bash
 source .venv/bin/activate
 python main.py
 ```
 
-**Windows**
+**Avec venv — Windows**
 
 ```bat
 .venv\Scripts\activate
 python main.py
 ```
+
+**Sans venv — Linux / macOS**
+
+```bash
+python3 main.py
+```
+
+Ou si vous avez sourcé le `.bashrc` après l'installation :
+
+```bash
+zeamays
+```
+
+**Sans venv — Windows** — double-cliquez sur `lancer.bat`
 
 ---
 
@@ -67,6 +96,7 @@ zeamaysautomatagui/
 │   ├── app.py               # Fenêtre principale — assemble les panneaux
 │   ├── grid_canvas.py       # Grille interactive (clic, glisser, preview)
 │   ├── toolbar.py           # Panneau Dimensions + panneau Dessin (patterns)
+│   ├── bord_panel.py        # Sélecteur du type de bords
 │   ├── file_panel.py        # Import / Export CSV
 │   ├── send_panel.py        # Sélection du port série et envoi à l'Arduino
 │   └── sim_panel.py         # Simulation locale (Play/Pause + historique)
@@ -76,6 +106,10 @@ zeamaysautomatagui/
 │   └── sender.py            # Envoi du paquet série (pyserial)
 ├── patterns/
 │   └── patterns.py          # Définition des patterns classiques
+├── install.sh               # Installation avec venv (Linux/macOS)
+├── install.bat              # Installation avec venv (Windows)
+├── install-system.sh        # Installation sans venv (Linux/macOS)
+├── install-system.bat       # Installation sans venv (Windows)
 └── requirements.txt
 ```
 
@@ -87,9 +121,9 @@ L'interface est organisée en trois colonnes entourant le canvas central, avec u
 
 | Zone | Contenu |
 |---|---|
-| **Gauche** | Import/Export CSV, sélection du port série et envoi à l'Arduino |
+| **Gauche** | Import/Export CSV, dimensions de la grille, sélection du port série et envoi à l'Arduino |
 | **Centre** | Canvas — grille cliquable et dessinable |
-| **Droite** | Réglage des dimensions (sliders Largeur/Hauteur), placement de patterns, Effacer, Aléatoire |
+| **Droite** | Type de bords, placement de patterns, Effacer, Aléatoire |
 | **Bas** | Play/Pause, slider de navigation dans l'historique, compteur de génération |
 
 ### Canvas
@@ -102,7 +136,7 @@ L'interface est organisée en trois colonnes entourant le canvas central, avec u
 
 - **Play** : calcule et affiche une génération toutes les 300 ms ; verrouille le dessin et l'édition pendant la lecture
 - **Pause** : arrête la simulation et déverrouille l'interface
-- **Slider Historique** : navigue librement entre les générations calculées (max 200) ; la simulation s'arrête automatiquement à la limite
+- **Slider Historique** : navigue librement entre les générations calculées (max 200) ; la simulation s'arrête automatiquement à la limite ou quand la grille atteint un point fixe
 
 ---
 
@@ -116,7 +150,7 @@ Chaque ligne du fichier correspond à une ligne de la grille. Chaque valeur est 
 ...
 ```
 
-Les dimensions de la grille sont déduites du contenu du fichier à l'import.
+Les dimensions de la grille sont déduites du contenu du fichier à l'import. Taille maximale : 32×32.
 
 ---
 
@@ -140,7 +174,13 @@ Après réception complète, l'Arduino répond avec un ACK (`0x06`).
 - Une cellule **morte** avec exactement 3 voisins vivants **naît**.
 - Toute autre cellule **meurt** ou reste morte.
 
-La grille utilise des **bords fixes** (les cellules hors grille sont considérées mortes).
+Le comportement aux bords dépend du mode sélectionné dans l'interface :
+
+| Mode | Comportement |
+|---|---|
+| **Fixe** | Les cellules hors grille sont considérées mortes |
+| **Torique** | Les bords gauche/droit et haut/bas se rejoignent |
+| **Cylindrique** | Seuls les bords gauche/droit se rejoignent |
 
 ---
 
