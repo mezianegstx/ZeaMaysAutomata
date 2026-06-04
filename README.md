@@ -106,6 +106,14 @@ zeamaysautomatagui/
 │   └── sender.py            # Envoi du paquet série (pyserial)
 ├── patterns/
 │   └── patterns.py          # Définition des patterns classiques
+├── arduino/
+│   ├── PROTOCOL.md          # Documentation du protocole série
+│   └── arduino_jeu_de_la_vie/
+│       └── arduino_jeu_de_la_vie.ino  # Code principal Arduino
+├── grilles/
+│   ├── Alea1.csv            # Grille aléatoire exemple
+│   ├── Alea2.csv            # Grille aléatoire exemple
+│   └── DieHard.csv          # Méthuselah DieHard
 ├── install.sh               # Installation avec venv (Linux/macOS)
 ├── install.bat              # Installation avec venv (Windows)
 ├── install-system.sh        # Installation sans venv (Linux/macOS)
@@ -156,15 +164,25 @@ Les dimensions de la grille sont déduites du contenu du fichier à l'import. Ta
 
 ## Protocole série Arduino
 
-Le paquet envoyé à l'Arduino suit ce format :
+| Paramètre | Valeur |
+|---|---|
+| Grille | 14 × 14 (196 cellules) |
+| Baudrate | 115200 |
+
+La grille est envoyée en **bit-packing** : 1 bit par cellule, 8 cellules par octet.
 
 ```
-[ largeur : uint16 big-endian (2 octets)
-| hauteur : uint16 big-endian (2 octets)
-| cellules : N octets — 0 (morte) ou 1 (vivante), ligne par ligne ]
+[ cellules : 25 bytes ]
 ```
 
-Après réception complète, l'Arduino répond avec un ACK (`0x06`).
+- Bit à `1` = cellule vivante, bit à `0` = cellule morte
+- Ordre : ligne par ligne, de gauche à droite
+- Le bit de poids fort (MSB) de chaque octet correspond à la cellule la plus à gauche
+- Les 4 bits restants du dernier octet (196 = 24×8 + 4) sont mis à `0`
+
+Après réception et décompression, l'Arduino répond avec un ACK (`0x06`). Python ferme la connexion dès réception de cet octet.
+
+Le détail complet du protocole (avec exemples de code) est dans `./arduino/PROTOCOL.md`.
 
 ---
 
@@ -181,6 +199,38 @@ Le comportement aux bords dépend du mode sélectionné dans l'interface :
 | **Fixe** | Les cellules hors grille sont considérées mortes |
 | **Torique** | Les bords gauche/droit et haut/bas se rejoignent |
 | **Cylindrique** | Seuls les bords gauche/droit se rejoignent |
+
+---
+
+## Code Arduino — configuration
+
+Le fichier `arduino/arduino_jeu_de_la_vie/arduino_jeu_de_la_vie.ino` contient un bloc de configuration en haut du fichier, mis en évidence, qui regroupe les deux options principales à ajuster avant de flasher l'Arduino.
+
+### Type de bords
+
+```cpp
+enum TypeBord { BORD_FIXE, BORD_TORIQUE, BORD_CYLINDRIQUE };
+const TypeBord TYPE_BORD = BORD_TORIQUE;  // ← modifier ici
+```
+
+| Valeur | Comportement |
+|---|---|
+| `BORD_TORIQUE` | Les bords gauche/droit et haut/bas se rejoignent **(par défaut)** |
+| `BORD_FIXE` | Les cellules hors grille sont considérées mortes |
+| `BORD_CYLINDRIQUE` | Seuls les bords gauche/droit se rejoignent |
+
+### Attente de la grille depuis le PC
+
+```cpp
+#define ATTENDRE_GRILLE_PC  true
+```
+
+- `true` — l'Arduino attend qu'une grille lui soit envoyée via le port série avant de démarrer. C'est le mode normal d'utilisation avec la GUI.
+- `false` — l'Arduino démarre immédiatement avec la grille codée en dur dans le tableau `GRILLE_INITIALE`. Utile en cas d'erreur de communication, ou pour faire tourner l'Arduino seul sans PC connecté.
+
+Quand `ATTENDRE_GRILLE_PC` est à `false`, modifier le tableau `GRILLE_INITIALE` directement dans le code pour choisir le motif de départ. Des fichiers CSV de grilles exemples sont disponibles dans le dossier `grilles/`.
+
+> **Au cas où** : si l'envoi depuis la GUI échoue (Arduino bloqué en attente, pas d'ACK reçu), passer ce flag à `false` permet de faire tourner l'Arduino seul sans PC, avec la grille codée en dur. Vérifier aussi qu'aucun autre programme (moniteur série de l'IDE Arduino, etc.) n'utilise le port série en même temps.
 
 ---
 
