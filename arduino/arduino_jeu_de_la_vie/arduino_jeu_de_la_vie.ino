@@ -9,7 +9,7 @@
 
 // Mettre à true  → attend une grille envoyée depuis l'ordinateur
 // Mettre à false → utilise la grille codée en dur ci-dessous
-#define ATTENDRE_GRILLE_PC  false
+#define ATTENDRE_GRILLE_PC  true
 
 // Grille de départ codée en dur (utilisée si ATTENDRE_GRILLE_PC == false)
 // Dimensions : LARGEUR × HAUTEUR = 14 × 14 — modifier les 0/1 ci-dessous
