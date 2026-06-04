@@ -19,7 +19,7 @@ class GrilleState:
         self.hauteur = hauteur
         self.cellules: list[int] = [0] * (largeur * hauteur)
         self.pattern_selectionne: str | None = None
-        self.type_bord: str = "fixe"  # "fixe" | "torique" | "cylindrique"
+        self.type_bord: str = "torique"  # "fixe" | "torique" | "cylindrique"
 
 
 class App(ctk.CTk):

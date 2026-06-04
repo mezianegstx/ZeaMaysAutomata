@@ -184,6 +184,40 @@ Le comportement aux bords dépend du mode sélectionné dans l'interface :
 
 ---
 
+## Problèmes fréquents
+
+### `error: externally-managed-environment` lors de `pip install` (Linux)
+
+Sur Debian/Ubuntu récents, pip refuse d'installer des packages dans le Python système (PEP 668). Utilisez le script `install-system.sh` qui inclut déjà le flag nécessaire, ou ajoutez `--break-system-packages` manuellement :
+
+```bash
+pip install customtkinter pyserial --break-system-packages
+```
+
+### `ModuleNotFoundError: No module named 'customtkinter'` avec `sudo`
+
+Ne lancez pas l'application avec `sudo`. Les packages installés pour votre utilisateur ne sont pas visibles par root :
+
+```bash
+# Incorrect
+sudo python3 main.py
+
+# Correct
+python3 main.py
+```
+
+### Permission refusée sur le port série (Arduino)
+
+Si l'application ne peut pas accéder au port série sans `sudo`, ajoutez votre utilisateur au groupe `dialout` :
+
+```bash
+sudo usermod -aG dialout $USER
+```
+
+Déconnectez-vous puis reconnectez-vous pour que le changement prenne effet. Après ça, plus besoin de `sudo`.
+
+---
+
 ## Dépendances
 
 | Bibliothèque | Usage |

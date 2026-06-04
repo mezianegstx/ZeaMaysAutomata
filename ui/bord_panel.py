@@ -23,16 +23,18 @@ class BordPanel(ctk.CTkFrame):
         )
 
         self._var = tk.StringVar(value=self.grille.type_bord)
+        self._boutons = []
 
         for label, valeur in TYPES_BORD:
-            ctk.CTkRadioButton(
+            btn = ctk.CTkRadioButton(
                 self,
                 text=label,
                 variable=self._var,
                 value=valeur,
                 command=self._on_change,
-                state="disabled",
-            ).pack(anchor="w", padx=16, pady=2)
+            )
+            btn.pack(anchor="w", padx=16, pady=2)
+            self._boutons.append(btn)
 
         ctk.CTkFrame(self, height=1, fg_color="transparent").pack(pady=(4, 6))
 
@@ -40,4 +42,6 @@ class BordPanel(ctk.CTkFrame):
         self.grille.type_bord = self._var.get()
 
     def verrouiller(self, actif: bool):
-        pass  # bords fixes — toujours désactivé
+        etat = "disabled" if actif else "normal"
+        for btn in self._boutons:
+            btn.configure(state=etat)

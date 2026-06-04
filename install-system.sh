@@ -4,7 +4,7 @@
 
 set -e
 
-pip install --upgrade pip
-pip install customtkinter pyserial
+pip install --upgrade pip --break-system-packages
+pip install customtkinter pyserial --break-system-packages
 
 echo "Installation terminée. Lancez : python3 main.py"

@@ -1,69 +1,124 @@
 #include <Arduino.h>
 #include <Wire.h>
-#include "AS5600.h"
 #include <Servo.h>
+#include "AS5600.h"
 
-// ==========================================
-// CONSTANTES
-// ==========================================
-#define BAUDRATE    115200
-#define LARGEUR     14
-#define HAUTEUR     14
-#define TAILLE      (LARGEUR * HAUTEUR)   // 196
-#define N_BYTES     ((TAILLE + 7) / 8)    // 25
-#define ACK         0x06
+// ██████████████████████████████████████████████████████████████
+// ██                  CONFIGURATION PRINCIPALE                ██
+// ██████████████████████████████████████████████████████████████
 
-// ==========================================
-// MACHINE À ÉTATS
-// ==========================================
-enum EtatSysteme {
-  CALCUL_GENERATION,
-  INIT_DEPLACEMENT,
-  MOUVEMENT_X,
-  MOUVEMENT_Y,
-  SERVO_ALLER,
-  ATTENTE_SERVO_ALLER,
-  ATTENTE_SERVO_RETOUR,
-  ATTENTE_GENERATION,
-  FIN_JEU
+// Mettre à true  → attend une grille envoyée depuis l'ordinateur
+// Mettre à false → utilise la grille codée en dur ci-dessous
+#define ATTENDRE_GRILLE_PC  false
+
+// Grille de départ codée en dur (utilisée si ATTENDRE_GRILLE_PC == false)
+// Dimensions : LARGEUR × HAUTEUR = 14 × 14 — modifier les 0/1 ci-dessous
+// Motif : Alea2
+const uint8_t GRILLE_INITIALE[196] = {
+  0,1,0,0,1,1,0,0,0,1,1,0,1,1,
+  1,1,0,0,0,0,0,0,0,1,0,0,1,1,
+  1,0,1,0,0,1,1,1,1,1,1,0,0,0,
+  0,0,1,0,1,1,0,0,1,0,1,0,0,0,
+  0,0,1,0,0,1,0,1,0,1,1,1,1,0,
+  1,1,0,1,0,0,1,0,1,0,1,1,1,1,
+  0,0,0,0,0,1,0,1,1,0,1,0,0,1,
+  1,0,0,1,0,0,0,0,1,0,1,0,0,1,
+  1,1,0,1,1,1,0,1,0,0,0,0,0,1,
+  1,1,1,1,0,0,0,1,0,0,1,0,0,1,
+  1,0,0,1,1,0,1,0,1,0,0,1,0,0,
+  1,1,0,0,0,0,0,0,0,0,1,0,0,0,
+  1,1,1,1,1,1,0,0,1,0,0,0,0,1,
+  0,1,1,1,1,1,1,0,0,1,1,0,1,0,
 };
 
-EtatSysteme etatCourant = CALCUL_GENERATION;
+// ██████████████████████████████████████████████████████████████
 
-// ==========================================
-// VARIABLES - GRILLE & JEU DE LA VIE
-// ==========================================
-uint8_t grille[TAILLE];
-uint8_t grille_N_minus_1[TAILLE];
-uint8_t grille_N_minus_2[TAILLE];
+// ══════════════════════════════════════════════════════════════
+// CONSTANTES SYSTÈME
+// ══════════════════════════════════════════════════════════════
+#define BAUDRATE  115200
+#define LARGEUR   14
+#define HAUTEUR   14
+#define TAILLE    (LARGEUR * HAUTEUR)
+#define N_BYTES   ((TAILLE + 7) / 8)
+#define ACK       0x06
 
-struct Changement {
-  int8_t  x;
-  int8_t  y;
-  uint8_t nouvel_etat;
-} __attribute__((packed));
+// ══════════════════════════════════════════════════════════════
+// TYPE DE BORDS — CHOISIR UNE OPTION
+// ══════════════════════════════════════════════════════════════
+enum TypeBord { BORD_FIXE, BORD_TORIQUE, BORD_CYLINDRIQUE };
+const TypeBord TYPE_BORD = BORD_TORIQUE;  // ← modifier ici
 
-Changement liste_changements[150];
-int nb_changements = 0;
-int index_changement_actuel = 0;
+// ══════════════════════════════════════════════════════════════
+// RÉGLAGES MÉCANIQUES — À AJUSTER
+// ══════════════════════════════════════════════════════════════
+const float CORR_X   = 0.985;
+const float CORR_Y   = 1.0;
+const long  ORIGINE_X = -150;
+const long  ORIGINE_Y = 2100;
+const float PAS_X    = 14.0;  // mm entre deux cases
+const float PAS_Y    = 14.0;
 
-// ==========================================
-// VARIABLES - SERVO
-// ==========================================
-Servo monServo;
-const int   PIN_SERVO    = 5;
+// ══════════════════════════════════════════════════════════════
+// RÉGLAGES MOTEURS — À AJUSTER
+// ══════════════════════════════════════════════════════════════
+const int PWM_MIN      = 80;
+const int PWM_LENT     = 100;
+const int ZONE_LENTE   = 200;
+const int SEUIL_ARRET  = 15;
+const int SEUIL_SETTLE = 10;
+const int DELAI_SETTLE = 200;
+
+// ══════════════════════════════════════════════════════════════
+// RÉGLAGES SERVO PINCE — À AJUSTER
+// ══════════════════════════════════════════════════════════════
+const int   PIN_SERVO    = 6;
 const float RAYON_PIGNON = 21.0;
-const float DIST_POUSSER = 40.0;
-const float DIST_TIRER   = 45.0;
-int anglePousser;
-int angleTirer;
+const float DIST_POUSSER = 53.0;
+const float DIST_TIRER   = 60.0;
+const int   MS_PAR_DEGRE = 10;
+const int   DELAI_SERVO  = 300;
+const float REMONTEE_TIRER_MM   = 3.0;  // remontée Y pendant tirer
+const float REMONTEE_POUSSER_MM = 5.0;  // remontée Y pendant pousser (1 mm de plus)
+const unsigned long DELAI_GENERATION = 3000;  // ms de pause entre deux générations
 
-unsigned long chronoServo = 0;
-const unsigned long DELAI_SERVO = 400;
+// ══════════════════════════════════════════════════════════════
+// MACHINE À ÉTATS
+// ══════════════════════════════════════════════════════════════
+enum EtatSysteme {
+  INIT_PLACEMENT,
+  MOUVEMENT_X,
+  MOUVEMENT_Y,
+  SERVO_ACTION,
+  FIN_PLACEMENT,
+  RETOUR_ORIGINE,
+  PAUSE_GENERATION,
+  CALCUL_GENERATION
+};
 
-// ==========================================
-// VARIABLES - MOTEURS & CAPTEURS
-// ==========================================
+EtatSysteme etatCourant = INIT_PLACEMENT;
+
+// ══════════════════════════════════════════════════════════════
+// VARIABLES GRILLE
+// ══════════════════════════════════════════════════════════════
+uint8_t grille[TAILLE];       // état courant du jeu de la vie
+uint8_t grille_next[TAILLE];  // prochaine génération calculée
+uint8_t grille_diff[TAILLE];  // différence : 0=rien, 1=pousser, 2=tirer
+
+// Parcours en serpentin
+int case_courante = 0;  // index de 0 à TAILLE-1
+unsigned long tps_pause_debut = 0;
+
+// Convertit l'index serpentin en (x, y)
+void indexVersXY(int idx, int &x, int &y) {
+  y = idx / LARGEUR;
+  int col = idx % LARGEUR;
+  x = (y % 2 == 0) ? col : (LARGEUR - 1 - col);  // sens alterné ligne par ligne
+}
+
+// ══════════════════════════════════════════════════════════════
+// VARIABLES MOTEURS & CAPTEURS
+// ══════════════════════════════════════════════════════════════
 #define TCA_ADDR  0x70
 #define CANAL_X   0
 #define CANAL_Y   1
@@ -71,37 +126,28 @@ const unsigned long DELAI_SERVO = 400;
 AS5600 capteurX;
 AS5600 capteurY;
 
-// Rapports de conversion mm → ticks encodeur
-const float RAP_X = 4096.0 * 1219.0 / (202.0 * 360.0);
-const float RAP_Y = 4096.0 * 1600.0 / (266.0 * 360.0);
-const float PAS_X = 14.0;  // mm entre deux cases
-const float PAS_Y = 14.0;
+const float RAP_X = 4096.0 * 1219.0 / (202.0 * 360.0) * CORR_X;
+const float RAP_Y = 4096.0 * 1600.0 / (266.0 * 360.0) * CORR_Y;
 
-// Positions d'origine (ticks après homing)
-const long ORIGINE_X = 0;
-const long ORIGINE_Y = 1800;
-
-const int DIR_A   = 12, PWM_A   = 3,  BRAKE_A = 9;
-const int DIR_B   = 13, PWM_B   = 11, BRAKE_B = 8;
+const int DIR_A = 12, PWM_A = 3,  BRAKE_A = 9;
+const int DIR_B = 13, PWM_B = 11, BRAKE_B = 8;
 const int SWITCH_X = 2, SWITCH_Y = 4;
 
-// PID — à calibrer
-float kpX = 50.0, kpY = 50.0;
-float kiX = 0.0,  kiY = 0.0;
-float kdX = 0.0,  kdY = 0.0;
+long  angleX = 0,   angleY = 0;
+float errX   = 0,   errY   = 0;
+long  obj_aX = 0,   obj_aY = 0;
+long  last_obj_aY = -99999;
 
-long  angleX = 0,  angleY = 0;
-float errX = 0,    errY = 0;
-float piX = 0,     piY = 0;
-long  obj_aX = 0,  obj_aY = 0;
+// ══════════════════════════════════════════════════════════════
+// VARIABLES SERVO
+// ══════════════════════════════════════════════════════════════
+Servo monServo;
+int anglePousser;
+int angleTirer;
 
-unsigned long anc_tps = 0, nv_tps = 0, dt = 1;
-unsigned long chronoGeneration = 0;
-const unsigned long DELAI_GENERATION = 500;
-
-// ==========================================
-// UTILITAIRES CAPTEURS
-// ==========================================
+// ══════════════════════════════════════════════════════════════
+// CAPTEURS
+// ══════════════════════════════════════════════════════════════
 void tcaSelect(uint8_t canal) {
   if (canal > 7) return;
   Wire.beginTransmission(TCA_ADDR);
@@ -115,299 +161,400 @@ void initCapteur(AS5600 &capteur, uint8_t canal) {
   capteur.setDirection(AS5600_CLOCK_WISE);
 }
 
-long lireAngleX() {
-  tcaSelect(CANAL_X);
-  return capteurX.getCumulativePosition();
+long lireAngleX() { tcaSelect(CANAL_X); return capteurX.getCumulativePosition(); }
+long lireAngleY() { tcaSelect(CANAL_Y); return capteurY.getCumulativePosition(); }
+
+// ══════════════════════════════════════════════════════════════
+// SERVO
+// ══════════════════════════════════════════════════════════════
+void servoLent(int angleCible) {
+  int actuel = monServo.read();
+  int pas = (angleCible > actuel) ? 1 : -1;
+  while (actuel != angleCible) {
+    actuel += pas;
+    monServo.write(actuel);
+    delay(MS_PAR_DEGRE);
+  }
 }
 
-long lireAngleY() {
-  tcaSelect(CANAL_Y);
-  return capteurY.getCumulativePosition();
+// Déplace le servo tout en maintenant Y à posY_cible
+void servoAvecRemontee(int angleCible, long posY_cible) {
+  int actuel = monServo.read();
+  int pas = (angleCible > actuel) ? 1 : -1;
+  while (actuel != angleCible) {
+    actuel += pas;
+    monServo.write(actuel);
+    long posY = lireAngleY();
+    long eY   = posY_cible - posY;
+    if (abs(eY) > SEUIL_SETTLE) {
+      digitalWrite(BRAKE_A, LOW);
+      digitalWrite(DIR_A, eY >= 0 ? LOW : HIGH);
+      analogWrite(PWM_A, PWM_LENT);
+    } else {
+      digitalWrite(BRAKE_A, HIGH);
+      analogWrite(PWM_A, 0);
+    }
+    delay(MS_PAR_DEGRE);
+  }
+  digitalWrite(BRAKE_A, HIGH);
+  analogWrite(PWM_A, 0);
 }
 
-// ==========================================
-// HOMING — PRISE D'ORIGINE
-// ==========================================
+// Retourne Y à posY_depart après l'action servo
+void retournerY(long posY_depart) {
+  long posY = lireAngleY();
+  long eY   = posY_depart - posY;
+  while (abs(eY) > SEUIL_SETTLE) {
+    posY = lireAngleY();
+    eY   = posY_depart - posY;
+    digitalWrite(BRAKE_A, LOW);
+    digitalWrite(DIR_A, eY >= 0 ? LOW : HIGH);
+    analogWrite(PWM_A, PWM_LENT);
+    delay(5);
+  }
+  digitalWrite(BRAKE_A, HIGH);
+  analogWrite(PWM_A, 0);
+}
+
+void pousser() {
+  long posY_depart = lireAngleY();
+  long posY_cible  = posY_depart - (long)(REMONTEE_POUSSER_MM * RAP_Y);
+  servoAvecRemontee(anglePousser, posY_cible);
+  delay(DELAI_SERVO);
+  servoLent(0);
+  retournerY(posY_depart);
+  settleY();
+}
+
+void tirer() {
+  long posY_depart = lireAngleY();
+  long posY_cible  = posY_depart - (long)(REMONTEE_TIRER_MM * RAP_Y);
+  servoAvecRemontee(angleTirer, posY_cible);
+  delay(DELAI_SERVO);
+  servoLent(0);
+  retournerY(posY_depart);
+  settleY();
+}
+
+// ══════════════════════════════════════════════════════════════
+// HOMING
+// ══════════════════════════════════════════════════════════════
 void priseOrigine() {
-  // Homing X : avance jusqu'au fin de course
+  Serial.println("Homing X...");
   digitalWrite(BRAKE_B, LOW);
   digitalWrite(DIR_B, LOW);
   analogWrite(PWM_B, 200);
   while (digitalRead(SWITCH_X) == 0);
   digitalWrite(BRAKE_B, HIGH);
   analogWrite(PWM_B, 0);
-  tcaSelect(CANAL_X);
-  capteurX.resetCumulativePosition(0);
+  tcaSelect(CANAL_X); capteurX.resetCumulativePosition(0);
   Serial.println("Origine X etablie.");
 
-  // Homing Y : avance jusqu'au fin de course
+  Serial.println("Homing Y...");
   digitalWrite(BRAKE_A, LOW);
   digitalWrite(DIR_A, HIGH);
   analogWrite(PWM_A, 250);
   while (digitalRead(SWITCH_Y) == 0);
   digitalWrite(BRAKE_A, HIGH);
   analogWrite(PWM_A, 0);
-  tcaSelect(CANAL_Y);
-  capteurY.resetCumulativePosition(0);
+  tcaSelect(CANAL_Y); capteurY.resetCumulativePosition(0);
   Serial.println("Origine Y etablie.");
 }
 
-// ==========================================
-// CONVERSION CASE → CONSIGNE EN TICKS
-// ==========================================
+// ══════════════════════════════════════════════════════════════
+// CONVERSION CASE → TICKS
+// ══════════════════════════════════════════════════════════════
 void caseEnConsigne(int x, int y) {
   obj_aX = ORIGINE_X - (long)(x * PAS_X * RAP_X);
   obj_aY = ORIGINE_Y + (long)(y * PAS_Y * RAP_Y);
 }
 
-// ==========================================
-// SÉCURITÉ FINS DE COURSE
-// ==========================================
-void verifierFinDeCourse() {
-  if (digitalRead(SWITCH_X) == 1) {
-    digitalWrite(BRAKE_B, HIGH);
-    analogWrite(PWM_B, 0);
-    tcaSelect(CANAL_X);
-    capteurX.resetCumulativePosition(0);
-  }
-  if (digitalRead(SWITCH_Y) == 1) {
-    digitalWrite(BRAKE_A, HIGH);
-    analogWrite(PWM_A, 0);
-    tcaSelect(CANAL_Y);
-    capteurY.resetCumulativePosition(0);
+// ══════════════════════════════════════════════════════════════
+// DÉPLACEMENT MOTEURS
+// ══════════════════════════════════════════════════════════════
+void deplacerX() {
+  angleX = lireAngleX();
+  errX   = obj_aX - angleX;
+  int pwm = (abs(errX) < ZONE_LENTE) ? PWM_LENT : 255;
+  digitalWrite(BRAKE_B, LOW);
+  digitalWrite(DIR_B, errX >= 0 ? LOW : HIGH);
+  analogWrite(PWM_B, pwm);
+}
+
+void settleX() {
+  digitalWrite(BRAKE_B, HIGH); analogWrite(PWM_B, 0);
+  delay(DELAI_SETTLE);
+  angleX = lireAngleX(); errX = obj_aX - angleX;
+  if (abs(errX) > SEUIL_SETTLE) {
+    while (abs(errX) > SEUIL_SETTLE) {
+      angleX = lireAngleX(); errX = obj_aX - angleX;
+      digitalWrite(BRAKE_B, LOW);
+      digitalWrite(DIR_B, errX >= 0 ? LOW : HIGH);
+      analogWrite(PWM_B, PWM_MIN);
+    }
+    digitalWrite(BRAKE_B, HIGH); analogWrite(PWM_B, 0);
   }
 }
 
-// ==========================================
-// JEU DE LA VIE — CALCUL CONWAY
-// ==========================================
+void deplacerY() {
+  angleY = lireAngleY();
+  errY   = obj_aY - angleY;
+  int pwm = (abs(errY) < ZONE_LENTE) ? PWM_LENT : 255;
+  digitalWrite(BRAKE_A, LOW);
+  digitalWrite(DIR_A, errY >= 0 ? LOW : HIGH);
+  analogWrite(PWM_A, pwm);
+}
+
+void settleY() {
+  digitalWrite(BRAKE_A, HIGH); analogWrite(PWM_A, 0);
+  delay(DELAI_SETTLE);
+  angleY = lireAngleY(); errY = obj_aY - angleY;
+  if (abs(errY) > SEUIL_SETTLE) {
+    while (abs(errY) > SEUIL_SETTLE) {
+      angleY = lireAngleY(); errY = obj_aY - angleY;
+      digitalWrite(BRAKE_A, LOW);
+      digitalWrite(DIR_A, errY >= 0 ? LOW : HIGH);
+      analogWrite(PWM_A, PWM_MIN);
+    }
+    digitalWrite(BRAKE_A, HIGH); analogWrite(PWM_A, 0);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// JEU DE LA VIE
+// ══════════════════════════════════════════════════════════════
 int compterVoisins(int x, int y) {
-  int voisins = 0;
+  int count = 0;
   for (int dy = -1; dy <= 1; dy++) {
     for (int dx = -1; dx <= 1; dx++) {
       if (dx == 0 && dy == 0) continue;
-      int nx = x + dx;
-      int ny = y + dy;
-      if (nx >= 0 && nx < LARGEUR && ny >= 0 && ny < HAUTEUR) {
-        voisins += grille[ny * LARGEUR + nx];
+      int nx = x + dx, ny = y + dy;
+      if (TYPE_BORD == BORD_TORIQUE) {
+        nx = (nx + LARGEUR) % LARGEUR;
+        ny = (ny + HAUTEUR) % HAUTEUR;
+        count += grille[ny * LARGEUR + nx];
+      } else if (TYPE_BORD == BORD_CYLINDRIQUE) {
+        // axe X torique, axe Y fixe
+        nx = (nx + LARGEUR) % LARGEUR;
+        if (ny >= 0 && ny < HAUTEUR)
+          count += grille[ny * LARGEUR + nx];
+      } else {
+        if (nx >= 0 && nx < LARGEUR && ny >= 0 && ny < HAUTEUR)
+          count += grille[ny * LARGEUR + nx];
       }
     }
   }
-  return voisins;
+  return count;
 }
 
-void calculerNouvelleGeneration() {
-  nb_changements = 0;
+void calculerGenerationSuivante() {
   for (int y = 0; y < HAUTEUR; y++) {
     for (int x = 0; x < LARGEUR; x++) {
-      int idx = y * LARGEUR + x;
-      uint8_t etat = grille[idx];
       int voisins = compterVoisins(x, y);
-      uint8_t nouvel_etat = etat;
-
-      if (etat == 1 && (voisins < 2 || voisins > 3)) nouvel_etat = 0;
-      else if (etat == 0 && voisins == 3)             nouvel_etat = 1;
-
-      if (nouvel_etat != etat) {
-        liste_changements[nb_changements] = { (int8_t)x, (int8_t)y, nouvel_etat };
-        nb_changements++;
-      }
+      uint8_t cellule = grille[y * LARGEUR + x];
+      if (cellule == 1)
+        grille_next[y * LARGEUR + x] = (voisins == 2 || voisins == 3) ? 1 : 0;
+      else
+        grille_next[y * LARGEUR + x] = (voisins == 3) ? 1 : 0;
     }
-  }
-
-  for (int i = 0; i < nb_changements; i++) {
-    grille[liste_changements[i].y * LARGEUR + liste_changements[i].x]
-      = liste_changements[i].nouvel_etat;
   }
 }
 
-// ==========================================
+// Calcule grille_diff depuis grille_next vs grille, puis avance grille = grille_next
+void appliquerGenerationSuivante() {
+  for (int i = 0; i < TAILLE; i++) {
+    if      (grille_next[i] == 1 && grille[i] == 0) grille_diff[i] = 1;  // 0→1 : pousser
+    else if (grille_next[i] == 0 && grille[i] == 1) grille_diff[i] = 2;  // 1→0 : tirer
+    else                                             grille_diff[i] = 0;
+    grille[i] = grille_next[i];
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
 // RÉCEPTION DE LA GRILLE
-// ==========================================
+// ══════════════════════════════════════════════════════════════
 void recevoirGrille() {
   Serial.println("Pret. En attente de la grille...");
-
   uint8_t packed[N_BYTES];
   Serial.setTimeout(5000);
 
   while (true) {
     if (Serial.available() < N_BYTES) continue;
-
     size_t lus = Serial.readBytes((char*)packed, N_BYTES);
-
     if ((int)lus < N_BYTES) {
       Serial.println("Erreur: timeout reception.");
       while (Serial.available()) Serial.read();
       continue;
     }
-
-    for (int i = 0; i < TAILLE; i++) {
+    for (int i = 0; i < TAILLE; i++)
       grille[i] = (packed[i / 8] >> (7 - (i % 8))) & 1;
-    }
-
-    memset(grille_N_minus_1, 0, TAILLE);
-    memset(grille_N_minus_2, 0, TAILLE);
-
     Serial.write(ACK);
     Serial.println("Grille recue.");
     return;
   }
 }
 
-// ==========================================
+// Inverse la grille gauche-droite (miroir selon l'axe vertical central)
+void inverserMiroirVertical() {
+  for (int y = 0; y < HAUTEUR; y++) {
+    for (int x = 0; x < LARGEUR / 2; x++) {
+      int idx1 = y * LARGEUR + x;
+      int idx2 = y * LARGEUR + (LARGEUR - 1 - x);
+      uint8_t tmp = grille[idx1];
+      grille[idx1] = grille[idx2];
+      grille[idx2] = tmp;
+    }
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
 // SETUP
-// ==========================================
+// ══════════════════════════════════════════════════════════════
 void setup() {
   Serial.begin(BAUDRATE);
   Wire.begin();
-
-  monServo.attach(PIN_SERVO);
-  anglePousser = constrain((int)((DIST_POUSSER * 180.0) / (PI * RAYON_PIGNON)), 0, 180);
-  angleTirer   = constrain((int)((DIST_TIRER   * 180.0) / (PI * RAYON_PIGNON)), 0, 180);
-  monServo.write(0);
 
   initCapteur(capteurX, CANAL_X);
   initCapteur(capteurY, CANAL_Y);
 
   pinMode(SWITCH_X, INPUT); pinMode(SWITCH_Y, INPUT);
-  pinMode(DIR_A, OUTPUT);   pinMode(PWM_A, OUTPUT);   pinMode(BRAKE_A, OUTPUT);
-  pinMode(DIR_B, OUTPUT);   pinMode(PWM_B, OUTPUT);   pinMode(BRAKE_B, OUTPUT);
+  pinMode(DIR_A, OUTPUT); pinMode(PWM_A, OUTPUT); pinMode(BRAKE_A, OUTPUT);
+  pinMode(DIR_B, OUTPUT); pinMode(PWM_B, OUTPUT); pinMode(BRAKE_B, OUTPUT);
 
+  anglePousser = constrain((int)((DIST_POUSSER * 180.0) / (PI * RAYON_PIGNON)), 0, 180);
+  angleTirer   = constrain((int)((DIST_TIRER   * 180.0) / (PI * RAYON_PIGNON)), 0, 180);
+  Serial.print("Angle pousse="); Serial.print(anglePousser);
+  Serial.print("  Angle tirer="); Serial.println(angleTirer);
+
+  monServo.attach(PIN_SERVO);
+  monServo.write(0);
+
+  //priseOrigine();
+  //pousser();
+  //tirer();
+
+#if ATTENDRE_GRILLE_PC
   recevoirGrille();
+  inverserMiroirVertical();
+#else
+  for (int i = 0; i < TAILLE; i++) grille[i] = GRILLE_INITIALE[i];
+  Serial.println("Grille codee en dur chargee.");
+#endif
+  // Première génération : état physique inconnu, on pousse les 1 et tire les 0
+  for (int i = 0; i < TAILLE; i++)
+    grille_diff[i] = (grille[i] == 1) ? 1 : 2;
   priseOrigine();
 
-  nv_tps = millis();
+  case_courante = 0;
+  etatCourant   = INIT_PLACEMENT;
+
+
 }
 
-// ==========================================
-// LOOP — MACHINE À ÉTATS
-// ==========================================
+// ══════════════════════════════════════════════════════════════
+// LOOP — MISE EN PLACE DE LA GRILLE
+// ══════════════════════════════════════════════════════════════
 void loop() {
-  verifierFinDeCourse();
-
   switch (etatCourant) {
 
-    // --------------------------------------------------
-    case CALCUL_GENERATION:
-      memcpy(grille_N_minus_2, grille_N_minus_1, TAILLE);
-      memcpy(grille_N_minus_1, grille,           TAILLE);
-
-      calculerNouvelleGeneration();
-
-      if (nb_changements == 0) {
-        Serial.println("Jeu termine : etat stable.");
-        etatCourant = FIN_JEU;
-      } else if (memcmp(grille, grille_N_minus_2, TAILLE) == 0) {
-        Serial.println("Jeu termine : oscillateur detecte.");
-        etatCourant = FIN_JEU;
-      } else {
-        index_changement_actuel = 0;
-        etatCourant = INIT_DEPLACEMENT;
+    case INIT_PLACEMENT: {
+      int x, y;
+      indexVersXY(case_courante, x, y);
+      if (grille_diff[y * LARGEUR + x] == 0) {
+        case_courante++;
+        if (case_courante >= TAILLE) {
+          Serial.println("Mise en place terminee.");
+          etatCourant = FIN_PLACEMENT;
+        }
+        break;
       }
-      break;
-
-    // --------------------------------------------------
-    case INIT_DEPLACEMENT:
-      caseEnConsigne(
-        liste_changements[index_changement_actuel].x,
-        liste_changements[index_changement_actuel].y
-      );
-      piX = 0; piY = 0;
-      nv_tps = millis();
+      caseEnConsigne(x, y);
+      Serial.print("Case "); Serial.print(case_courante);
+      Serial.print(" -> ("); Serial.print(x); Serial.print(","); Serial.print(y);
+      Serial.print(") diff="); Serial.println(grille_diff[y * LARGEUR + x]);
       etatCourant = MOUVEMENT_X;
       break;
+    }
 
-    // --------------------------------------------------
     case MOUVEMENT_X:
-      anc_tps = nv_tps;
-      nv_tps  = millis();
-      dt      = max(nv_tps - anc_tps, 1UL);
-
       angleX = lireAngleX();
       errX   = obj_aX - angleX;
-
-      if (abs(errX) < 20) {
-        digitalWrite(BRAKE_B, HIGH);
-        analogWrite(PWM_B, 0);
-        piX = 0;
-        etatCourant = MOUVEMENT_Y;
+      if (abs(errX) < SEUIL_ARRET) {
+        settleX();
+        if (abs(obj_aY - last_obj_aY) > SEUIL_ARRET) {
+          last_obj_aY = obj_aY;
+          etatCourant = MOUVEMENT_Y;
+        } else {
+          etatCourant = SERVO_ACTION;
+        }
       } else {
-        float pX = kpX * errX + piX + kdX * errX / dt;
-        piX += kiX * errX * dt;
-        digitalWrite(BRAKE_B, LOW);
-        digitalWrite(DIR_B, pX >= 0 ? LOW : HIGH);
-        analogWrite(PWM_B, constrain((int)abs(pX), 0, 255));
+        deplacerX();
       }
       break;
 
-    // --------------------------------------------------
     case MOUVEMENT_Y:
-      anc_tps = nv_tps;
-      nv_tps  = millis();
-      dt      = max(nv_tps - anc_tps, 1UL);
-
       angleY = lireAngleY();
       errY   = obj_aY - angleY;
-
-      if (abs(errY) < 20) {
-        digitalWrite(BRAKE_A, HIGH);
-        analogWrite(PWM_A, 0);
-        piY = 0;
-        etatCourant = SERVO_ALLER;
+      if (abs(errY) < SEUIL_ARRET) {
+        settleY();
+        etatCourant = SERVO_ACTION;
       } else {
-        float pY = kpY * errY + piY + kdY * errY / dt;
-        piY += kiY * errY * dt;
-        digitalWrite(BRAKE_A, LOW);
-        digitalWrite(DIR_A, pY >= 0 ? LOW : HIGH);
-        analogWrite(PWM_A, constrain((int)abs(pY), 0, 255));
+        deplacerY();
       }
       break;
 
-    // --------------------------------------------------
-    case SERVO_ALLER:
-      monServo.write(
-        liste_changements[index_changement_actuel].nouvel_etat == 1
-          ? anglePousser
-          : angleTirer
-      );
-      chronoServo = millis();
-      etatCourant = ATTENTE_SERVO_ALLER;
-      break;
+    case SERVO_ACTION: {
+      int x, y;
+      indexVersXY(case_courante, x, y);
+      uint8_t action = grille_diff[y * LARGEUR + x];
+      Serial.print("SERVO action="); Serial.print(action);
+      Serial.print(" diff["); Serial.print(y * LARGEUR + x); Serial.print("]=");
+      Serial.println(grille_diff[y * LARGEUR + x]);
+      if (action == 1) pousser();
+      else if (action == 2) tirer();
 
-    // --------------------------------------------------
-    case ATTENTE_SERVO_ALLER:
-      if (millis() - chronoServo >= DELAI_SERVO) {
-        monServo.write(0);
-        chronoServo = millis();
-        etatCourant = ATTENTE_SERVO_RETOUR;
+      case_courante++;
+      if (case_courante < TAILLE) {
+        etatCourant = INIT_PLACEMENT;
+      } else {
+        Serial.println("Mise en place terminee.");
+        etatCourant = FIN_PLACEMENT;
       }
       break;
+    }
 
-    // --------------------------------------------------
-    case ATTENTE_SERVO_RETOUR:
-      if (millis() - chronoServo >= DELAI_SERVO) {
-        index_changement_actuel++;
-        if (index_changement_actuel < nb_changements) {
-          etatCourant = INIT_DEPLACEMENT;
-        } else {
-          Serial.print("Generation terminee. Changements : ");
-          Serial.println(nb_changements);
-          chronoGeneration = millis();
-          etatCourant = ATTENTE_GENERATION;
-        }
-      }
+    case FIN_PLACEMENT:
+      etatCourant = RETOUR_ORIGINE;
       break;
 
-    // --------------------------------------------------
-    case ATTENTE_GENERATION:
-      if (millis() - chronoGeneration >= DELAI_GENERATION) {
+    case RETOUR_ORIGINE:
+      priseOrigine();
+      last_obj_aY = -99999;
+      tps_pause_debut = millis();
+      etatCourant = PAUSE_GENERATION;
+      break;
+
+    case PAUSE_GENERATION:
+      if (millis() - tps_pause_debut >= DELAI_GENERATION)
         etatCourant = CALCUL_GENERATION;
-      }
       break;
 
-    // --------------------------------------------------
-    case FIN_JEU:
-      // Arrêt total — les fins de course restent actives
+    case CALCUL_GENERATION: {
+      calculerGenerationSuivante();
+      appliquerGenerationSuivante();
+      bool diff_vide = true;
+      for (int i = 0; i < TAILLE; i++) {
+        if (grille_diff[i] != 0) { diff_vide = false; break; }
+      }
+      if (diff_vide) {
+        Serial.println("Grille stable — arret.");
+        etatCourant = FIN_PLACEMENT;
+        break;
+      }
+      case_courante = 0;
+      Serial.println("Nouvelle generation...");
+      etatCourant = INIT_PLACEMENT;
       break;
+    }
   }
 }
